@@ -93,6 +93,14 @@
     const clues=settings.voice==="female"?/female|woman|lucia|monica|paulina|helena|sabina|marisol|sofia|zira/i:/male|man|jorge|diego|carlos|juan|pablo|raul|miguel|enrique/i;
     return pool.find(v=>clues.test(v.name)) || pool.find(v=>/natural|enhanced|premium/i.test(v.name)) || pool[0];
   }
+  function unlockAudioOutput(){
+    try{
+      const AudioCtx=window.AudioContext||window.webkitAudioContext;
+      if(!AudioCtx)return;
+      audioContext=audioContext||new AudioCtx();
+      if(audioContext.state==="suspended")audioContext.resume().catch(()=>{});
+    }catch{}
+  }
   function speak(text,callback) {
     if(!text)return;
     if(!window.SpanishTTS || !ttsReady) {
@@ -266,6 +274,7 @@
       $("manualFallback").hidden=false;return;
     }
     if(!window.isSecureContext) {feedback("Microphone access requires HTTPS. Open this site through its GitHub Pages address.","bad");return;}
+    unlockAudioOutput();
     running=true;micEnabled=true;phase=settings.mode==="guided"?"next":"source";lastFinal="";lastFinalAt=0;
     $("transcriptLive").textContent="LISTENING…";$("transcriptLive").classList.add("active");
     if(settings.mode==="guided")startGuidedPhrase();
