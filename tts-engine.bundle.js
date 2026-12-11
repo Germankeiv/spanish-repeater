@@ -11917,17 +11917,16 @@ ${c.text}`).join("\n\n") + "\n";
   var engine = null;
   var selectedVoice = null;
   async function prepare2({ language = "es-MX", gender = "female", onProgress } = {}) {
-    const sex = gender === "male" ? "male" : "female";
     const languageChoices = [language, "es", language === "es-ES" ? "es-MX" : "es-ES"];
     selectedVoice = null;
     for (const locale of [...new Set(languageChoices)]) {
-      const matches = voices({ language: locale, sex, browser: true });
+      const matches = voices({ language: locale, browser: true });
       if (matches.length) {
         selectedVoice = matches[0];
         break;
       }
     }
-    if (!selectedVoice) throw new Error("No " + sex + " Spanish voice is available in the voice catalogue. Try the other Spanish region or voice.");
+    if (!selectedVoice) throw new Error("No Spanish voice is available in the voice catalogue. Try the other Spanish region.");
     engine = new TTS({
       language: selectedVoice.locale,
       voice: selectedVoice.id,
