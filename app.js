@@ -19,6 +19,7 @@
   let settings = {...defaults};
   try { settings = {...defaults,...JSON.parse(localStorage.getItem("gkSpanishSettings") || "{}")}; } catch {}
   let recognition = null, running = false, micEnabled = true, speaking = false, phase = "source";
+  let ttsReady=false, ttsPreparing=false, activeSpeechSource=null;
   let target = "", targetTranslation = "", guidedIndex = 0, attempts = 0, completed = 0, totalAttempts = 0, correctAttempts = 0;
   let lastFinal = "", lastFinalAt = 0, restartTimer = null, speakToken = 0, audioContext = null;
   const completedSet = new Set();
@@ -94,89 +95,46 @@
   }
   function speak(text,callback) {
     if(!text)return;
-    if(!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
-      speaking=false;feedback("This browser cannot play spoken audio. Try an updated browser with speech voices installed.","bad");status("Voice playback unavailable");return;
+    if(!window.SpanishTTS || !ttsReady) {
+      feedback("Download the Spanish voice first to enable playback.", "bad");
+      openTtsSetup();
+      return;
     }
-    if(Number(settings.volume)<=0) {
-      speaking=false;feedback("Coach volume is set to 0%. Open settings and raise Coach volume.","bad");status("Coach volume is muted");return;
-    }
-
-    speaking=true;activity("speaking");status("Starting Spanish audio…",true);
+    speaking=true;activity("speaking");status("Generating Spanish audio…",true);
     if(recognition){try{recognition.stop();}catch{}}
-    const token=++speakToken, synth=window.speechSynthesis;
-    const allVoices=synth.getVoices();
-    const spanish=allVoices.filter(v=>/^es([_-]|$)/i.test(v.lang));
-    const preferredLang=(settings.language||"es-MX").toLowerCase();
-    const exact=spanish.filter(v=>v.lang.toLowerCase()===preferredLang);
-    const pool=exact.length?exact:spanish;
-    const genderClues=settings.voice==="female"
-      ?/female|woman|lucia|monica|paulina|helena|sabina|marisol|sofia|zira/i
-      :/male|man|jorge|diego|carlos|juan|pablo|raul|miguel|enrique/i;
-    const ranked=[...pool].sort((a,b)=>{
-      const score=v=>(v.localService?4:0)+(genderClues.test(v.name)?2:0)+(/natural|enhanced|premium/i.test(v.name)?1:0);
-      return score(b)-score(a);
-    });
-    const candidates=[];
-    for(const voice of ranked){if(!candidates.includes(voice))candidates.push(voice);if(candidates.length>=6)break;}
-    // Also test the browser's default voice and generic Spanish locale as fallbacks.
-    candidates.push(null);
-    const configs=candidates.map(voice=>({lang:voice?.lang||preferredLang,voice}));
-    configs.push({lang:"es",voice:null});
-    let index=0,finished=false,attemptTimer=null;
-    const clearAttemptTimer=()=>{if(attemptTimer){clearTimeout(attemptTimer);attemptTimer=null;}};
-    const finish=(error)=>{
-      if(token!==speakToken||finished)return;
-      finished=true;clearAttemptTimer();speaking=false;activity("idle");
-      if(error){
-        const currentVoices=synth.getVoices();
-        const spanishVoices=currentVoices.filter(v=>/^es([_-]|$)/i.test(v.lang));
-        feedback("Spanish audio could not start ("+error+"). Found "+currentVoices.length+" browser voices, including "+spanishVoices.length+" Spanish. The browser lists voices, but its speech engine is failing to play them. Try Edge Read Aloud or test this page in Chrome.","bad");
-        status("Spanish voice engine unavailable");
+    const token=++speakToken;
+    if(activeSpeechSource){try{activeSpeechSource.stop();}catch{}activeSpeechSource=null;}
+    (async()=>{
+      try {
+        const speech=await window.SpanishTTS.synthesize(String(text),{speed:settings.speed});
+        if(token!==speakToken)return;
+        const AudioCtx=window.AudioContext||window.webkitAudioContext;
+        if(!AudioCtx)throw new Error("This browser does not support audio playback.");
+        audioContext=audioContext||new AudioCtx();
+        if(audioContext.state==="suspended")await audioContext.resume();
+        const buffer=audioContext.createBuffer(1,speech.samples.length,speech.sampleRate);
+        buffer.copyToChannel(speech.samples,0);
+        const source=audioContext.createBufferSource();
+        const gain=audioContext.createGain();
+        gain.gain.value=Math.max(0,Math.min(1,Number(settings.volume)));
+        source.buffer=buffer;source.connect(gain);gain.connect(audioContext.destination);
+        activeSpeechSource=source;
+        source.onended=()=>{
+          if(token!==speakToken)return;
+          activeSpeechSource=null;speaking=false;activity("idle");
+          if(callback)callback();
+          if(running&&micEnabled)startRecognition();
+        };
+        status("Coach is speaking…",true);feedback("Playing Spanish audio…");
+        source.start();
+      } catch(error) {
+        if(token!==speakToken)return;
+        speaking=false;activity("idle");
+        feedback("Spanish voice playback failed: "+(error?.message||"unknown error")+". Open voice setup and try downloading again.","bad");
+        status("Spanish audio unavailable");
+        openTtsSetup();
       }
-      setTimeout(()=>{if(token!==speakToken)return;if(callback)callback();if(running&&micEnabled)startRecognition();},350);
-    };
-    const launch=()=>{
-      if(token!==speakToken||finished)return;
-      clearAttemptTimer();
-      if(index>=configs.length){finish("all available voice attempts failed");return;}
-      const config=configs[index++];
-      const utterance=new SpeechSynthesisUtterance(String(text));
-      utterance.lang=config.lang;
-      utterance.rate=Math.max(.5,Math.min(2,Number(settings.speed)||1));
-      utterance.volume=Math.max(0,Math.min(1,Number(settings.volume)));
-      if(config.voice)utterance.voice=config.voice;
-      let didStart=false,settled=false;
-      const retry=(reason)=>{
-        if(token!==speakToken||finished||settled)return;
-        settled=true;clearAttemptTimer();
-        if(index<configs.length){
-          try{synth.cancel();}catch{}
-          setTimeout(launch,220);
-        } else finish(reason||"synthesis failed");
-      };
-      utterance.onstart=()=>{
-        if(token!==speakToken||finished)return;
-        didStart=true;clearAttemptTimer();status("Coach is speaking…",true);activity("speaking");feedback("Playing Spanish audio…");
-      };
-      utterance.onend=()=>{
-        if(token!==speakToken||finished||settled)return;
-        settled=true;finish(null);
-      };
-      utterance.onerror=(event)=>{
-        if(token!==speakToken||finished||settled)return;
-        retry(event.error||"synthesis error");
-      };
-      try{
-        try{synth.cancel();}catch{}
-        synth.resume();
-        synth.speak(utterance);
-        attemptTimer=setTimeout(()=>{
-          if(token!==speakToken||finished||settled||didStart)return;
-          if(!synth.speaking&&!synth.pending)retry("voice did not start");
-        },4000);
-      }catch(error){retry(error&&error.name?error.name:"playback exception");}
-    };
-    launch();
+    })();
   }
   function playSignal(correct) {
     try {
@@ -313,7 +271,7 @@
     refreshButtons();save();
   }
   function pausePractice() {
-    running=false;$("transcriptLive").textContent="Paused."; $("transcriptLive").classList.remove("active");stopRecognition();if(speechSynthesis)speechSynthesis.cancel();speaking=false;status("Practice paused");feedback("Paused. Resume whenever you’re ready.");refreshButtons();
+    running=false;$("transcriptLive").textContent="Paused."; $("transcriptLive").classList.remove("active");stopRecognition();if(activeSpeechSource){try{activeSpeechSource.stop();}catch{}activeSpeechSource=null;}speaking=false;status("Practice paused");feedback("Paused. Resume whenever you’re ready.");refreshButtons();
   }
   function resumePractice() {
     if(!Recognition){startPractice();return;}running=true;refreshButtons();
@@ -324,6 +282,55 @@
   function restartExercise() {
     pausePractice();guidedIndex=0;target="";attempts=0;phase="source";lastFinal="";$("heardText").textContent="Waiting for audio…";
     setPhrase("Hola, ¿cómo estás?","Hello, how are you?","YOUR PHRASE WILL APPEAR HERE");feedback("Exercise reset. Press start when you’re ready.");updateStats();save();
+  }
+  function openTtsSetup(){ $("ttsSetupBackdrop").hidden=false; }
+  function closeTtsSetup(){ $("ttsSetupBackdrop").hidden=true; }
+  async function downloadSpeechVoice(){
+    if(ttsPreparing)return;
+    if(!window.SpanishTTS){$("ttsSetupStatus").textContent="Speech engine is still loading. Refresh the page in a moment.";return;}
+    ttsPreparing=true;
+    const button=$("ttsDownloadButton"),bar=$("ttsProgressBar"),label=$("ttsProgressLabel");
+    button.disabled=true;button.textContent="Downloading voice…";bar.style.width="0%";label.textContent="Preparing Spanish voice…";
+    try{
+      const voice=await window.SpanishTTS.prepare({
+        language:settings.language,
+        gender:settings.voice,
+        onProgress:(p)=>{
+          const pct=p.total?Math.round(p.bytes/p.total*100):0;
+          bar.style.width=pct+"%";
+          label.textContent=(p.file||"Spanish voice")+" · "+pct+"%";
+        }
+      });
+      ttsReady=true;
+      try{localStorage.setItem("gkSpanishTtsReady","1");}catch{}
+      bar.style.width="100%";label.textContent="Voice ready · "+voice.name;
+      $("ttsSetupStatus").textContent="Your Spanish voice is downloaded and ready on this device.";
+      setTimeout(closeTtsSetup,650);
+      feedback("Spanish voice ready. Preview and automatic repeat-back are enabled.","good");
+      status("Spanish voice ready");
+    }catch(error){
+      ttsReady=false;
+      $("ttsSetupStatus").textContent="Download failed: "+(error?.message||"Please check your connection and try again.");
+      label.textContent="Download could not finish";
+      button.textContent="Retry download";
+    }finally{
+      ttsPreparing=false;button.disabled=false;
+      if(ttsReady)button.textContent="Voice downloaded";
+    }
+  }
+  async function restoreSpeechVoice(){
+    let saved=false;try{saved=localStorage.getItem("gkSpanishTtsReady")==="1";}catch{}
+    if(!saved){openTtsSetup();return;}
+    if(!window.SpanishTTS){setTimeout(restoreSpeechVoice,250);return;}
+    try{
+      ttsPreparing=true;
+      await window.SpanishTTS.prepare({language:settings.language,gender:settings.voice});
+      ttsReady=true;
+    }catch(error){
+      try{localStorage.removeItem("gkSpanishTtsReady");}catch{}
+      openTtsSetup();
+      $("ttsSetupStatus").textContent="Your saved voice needs to be downloaded again.";
+    }finally{ttsPreparing=false;}
   }
   function openSettings(){ $("settingsBackdrop").hidden=false; }
   function closeSettings(){ $("settingsBackdrop").hidden=true; }
@@ -348,7 +355,8 @@
   $("speedRange").addEventListener("input",e=>{settings.speed=Number(e.target.value);saveSettings();});
   $("volumeRange").addEventListener("input",e=>{settings.volume=Number(e.target.value);saveSettings();});
   $("autoRepeat").addEventListener("change",e=>{settings.autoRepeat=e.target.checked;saveSettings();});
-  $("previewVoice").addEventListener("click",()=>{speak("Hola. Mucho gusto. ¿Cómo estás?");});
+  $("previewVoice").addEventListener("click",()=>{if(!ttsReady){openTtsSetup();return;}speak("Hola. Mucho gusto. ¿Cómo estás?");});
+  $("ttsDownloadButton").addEventListener("click",downloadSpeechVoice);
   $("settingsToggle").addEventListener("click",openSettings);$("openSettingsFooter").addEventListener("click",openSettings);$("settingsClose").addEventListener("click",closeSettings);
   $("settingsBackdrop").addEventListener("click",e=>{if(e.target===$("settingsBackdrop"))closeSettings();});
   document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSettings();});
@@ -360,6 +368,6 @@
     $("manualInput").value="";
   });
   if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{};
-  saveSettings();updateStats();refreshButtons();
+  saveSettings();updateStats();refreshButtons();restoreSpeechVoice();
   if(!Recognition){$("manualFallback").hidden=false;feedback("Automatic speech recognition is not available in this browser. Use Chrome or Edge for microphone practice.","bad");}
 })();
