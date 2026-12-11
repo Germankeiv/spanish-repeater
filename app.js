@@ -19,24 +19,24 @@
   let settings = {...defaults};
   try { settings = {...defaults,...JSON.parse(localStorage.getItem("gkSpanishSettings") || "{}")}; } catch {}
   let recognition = null, running = false, micEnabled = true, speaking = false, phase = "source";
-  let target = "", targetTranslation = "", guidedIndex = 0, attempts = 0, completed = 0, totalAttempts = 0;
+  let target = "", targetTranslation = "", guidedIndex = 0, attempts = 0, completed = 0, totalAttempts = 0, correctAttempts = 0;
   let lastFinal = "", lastFinalAt = 0, restartTimer = null, speakToken = 0, audioContext = null;
   const completedSet = new Set();
 
   function save() {
     try {
       localStorage.setItem("gkSpanishSettings", JSON.stringify(settings));
-      localStorage.setItem("gkSpanishProgress", JSON.stringify({completed,totalAttempts,attempts,guidedIndex}));
+      localStorage.setItem("gkSpanishProgress", JSON.stringify({completed,totalAttempts,correctAttempts,attempts,guidedIndex}));
     } catch {}
   }
   try {
     const p = JSON.parse(localStorage.getItem("gkSpanishProgress") || "{}");
-    completed = Number(p.completed)||0; totalAttempts=Number(p.totalAttempts)||0; attempts=Number(p.attempts)||0; guidedIndex=Number(p.guidedIndex)||0;
+    completed = Number(p.completed)||0; totalAttempts=Number(p.totalAttempts)||0; correctAttempts=Number(p.correctAttempts)||0; attempts=Number(p.attempts)||0; guidedIndex=Number(p.guidedIndex)||0;
   } catch {}
   function updateStats() {
     $("completedCount").textContent = completed;
     $("attemptCount").textContent = totalAttempts;
-    $("accuracyCount").textContent = totalAttempts ? Math.round(completed / totalAttempts * 100) + "%" : "—";
+    $("accuracyCount").textContent = totalAttempts ? Math.round(correctAttempts / totalAttempts * 100) + "%" : "—";
     $("progressText").textContent = settings.mode === "guided" ? Math.min(guidedIndex,12) + " / 12" : completed + " phrases";
     $("progressBar").style.width = settings.mode === "guided" ? Math.min(100,guidedIndex/12*100) + "%" : Math.min(100,completed/12*100) + "%";
   }
@@ -149,7 +149,7 @@
       totalAttempts++; attempts++; save(); updateStats();
       const score=similarity(target,clean);
       if(score>=.78 || (normalize(target)===normalize(clean))) {
-        completed++; completedSet.add(normalize(target)); playSignal(true);
+        completed++; correctAttempts++; completedSet.add(normalize(target)); playSignal(true);
         feedback("¡Correcto! Great job — phrase completed.","good");
         status("Correct — waiting for the next phrase",true);
         $("heardText").textContent=clean+" ✓";
