@@ -95,17 +95,35 @@
     return pool.find(v=>clues.test(v.name)) || pool.find(v=>/natural|enhanced|premium/i.test(v.name)) || pool[0];
   }
   function speak(text,callback) {
-    if(!text || !window.speechSynthesis) { if(callback) callback(); return; }
-    speaking=true; activity("speaking"); status("Coach is speaking…",true);
+    if(!text) return;
+    if(!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      feedback("This browser does not provide voice playback. Try Chrome or Edge and check your device audio settings.","bad");
+      status("Voice playback unavailable");
+      return;
+    }
+    speaking=true; activity("speaking"); status("Preparing Spanish voice…",true);
     if(recognition) { try { recognition.stop(); } catch {} }
     const token=++speakToken;
-    speechSynthesis.cancel();
-    const utterance=new SpeechSynthesisUtterance(text);
-    utterance.lang=settings.language; utterance.rate=Number(settings.speed); utterance.volume=Number(settings.volume);
-    const voice=chooseVoice(); if(voice) utterance.voice=voice;
-    const finish=()=>{ if(token!==speakToken)return; speaking=false; activity("idle"); setTimeout(()=>{ if(callback)callback(); if(running && micEnabled) startRecognition(); },450); };
-    utterance.onend=finish; utterance.onerror=finish;
-    speechSynthesis.speak(utterance);
+    try {
+      speechSynthesis.cancel();
+      speechSynthesis.resume();
+      const utterance=new SpeechSynthesisUtterance(text);
+      utterance.lang=settings.language; utterance.rate=Number(settings.speed); utterance.volume=Number(settings.volume);
+      const voice=chooseVoice(); if(voice) utterance.voice=voice;
+      let started=false;
+      utterance.onstart=()=>{if(token!==speakToken)return;started=true;status("Coach is speaking…",true);activity("speaking");};
+      const finish=(error)=>{ if(token!==speakToken)return; speaking=false; activity("idle");
+        if(error && error!=="canceled" && error!=="interrupted") {feedback("Voice playback failed ("+error+"). Try the Preview button and check your device volume.","bad");status("Could not play voice");}
+        else if(!started && error) {feedback("The browser stopped voice playback. Press Preview Voice to test audio, then try again.","bad");status("Voice playback stopped");}
+        setTimeout(()=>{ if(callback)callback(); if(running && micEnabled) startRecognition(); },450);
+      };
+      utterance.onend=()=>finish("");
+      utterance.onerror=(event)=>finish(event.error||"unknown error");
+      speechSynthesis.speak(utterance);
+      setTimeout(()=>{if(token===speakToken && speaking && !started && speechSynthesis.pending===false && speechSynthesis.speaking===false){finish("no audio started");}},2500);
+    } catch(error) {
+      speaking=false;activity("idle");feedback("Could not start voice playback. Check your browser and device audio settings.","bad");status("Voice playback error");
+    }
   }
   function playSignal(correct) {
     try {
@@ -137,7 +155,7 @@
     const now=Date.now();
     if(normalize(clean)===normalize(lastFinal) && now-lastFinalAt<1200)return;
     lastFinal=clean; lastFinalAt=now;
-    $("heardText").textContent=clean;
+    $("heardText").textContent=clean;\n    $("liveTranscript").textContent=clean;
     if(settings.mode==="repeatBack") {
       target=clean;
       setPhrase(clean,"Repeated exactly as heard — no translation or answer.","I HEARD YOU SAY");
@@ -184,15 +202,26 @@
       recognition=new Recognition();
       recognition.continuous=true; recognition.interimResults=true; recognition.maxAlternatives=3;
       recognition.onresult=(event)=>{
-        let finalText="";
+        let finalText="", interimText="";
         for(let i=event.resultIndex;i<event.results.length;i++){
           const result=event.results[i];
-          if(result.isFinal){
-            const best=Array.from(result).sort((a,b)=>(b.confidence||0)-(a.confidence||0))[0];
-            if(best && best.transcript)finalText+=best.transcript+" ";
+          const best=Array.from(result).sort((a,b)=>(b.confidence||0)-(a.confidence||0))[0];
+          if(best && best.transcript) {
+            if(result.isFinal) finalText+=best.transcript+" ";
+            else interimText+=best.transcript;
           }
         }
-        if(finalText.trim())handlePhrase(finalText.trim());
+        if(interimText.trim()) {
+          $("liveTranscript").textContent=interimText.trim();
+          $("transcriptLive").textContent="LISTENING…";
+          $("transcriptLive").classList.add("active");
+        }
+        if(finalText.trim()) {
+          $("liveTranscript").textContent=finalText.trim();
+          $("transcriptLive").textContent="CAPTURED";
+          $("transcriptLive").classList.remove("active");
+          handlePhrase(finalText.trim());
+        }
       };
       recognition.onerror=(event)=>{
         if(event.error==="not-allowed"||event.error==="service-not-allowed"){
@@ -222,7 +251,7 @@
       $("manualFallback").hidden=false;return;
     }
     if(!window.isSecureContext) {feedback("Microphone access requires HTTPS. Open this site through its GitHub Pages address.","bad");return;}
-    running=true;micEnabled=true;phase=settings.mode==="guided"?"next":"source";lastFinal="";lastFinalAt=0;
+    running=true;micEnabled=true;phase=settings.mode==="guided"?"next":"source";lastFinal="";lastFinalAt=0;\n    $("transcriptLive").textContent="LISTENING…";$("transcriptLive").classList.add("active");
     if(settings.mode==="guided")startGuidedPhrase();
     else if(settings.mode==="repeatBack") {target="";setPhrase("Te escucho…","Speak Spanish naturally. Your coach will repeat each phrase.","LIVE REPEAT BACK");feedback("Repeat Back is on. I’ll listen and echo every Spanish phrase or question.");startRecognition();}
     else {target="";setPhrase("Esperando una frase…","Play Spanish audio or say a phrase near your microphone.","LISTEN FOR SPANISH");feedback("Listening for a new Spanish phrase. I’ll echo it, then wait for your turn.");startRecognition();}
@@ -264,7 +293,7 @@
   $("speedRange").addEventListener("input",e=>{settings.speed=Number(e.target.value);saveSettings();});
   $("volumeRange").addEventListener("input",e=>{settings.volume=Number(e.target.value);saveSettings();});
   $("autoRepeat").addEventListener("change",e=>{settings.autoRepeat=e.target.checked;saveSettings();});
-  $("previewVoice").addEventListener("click",()=>speak("Hola. Mucho gusto. ¿Cómo estás?"));
+  $("previewVoice").addEventListener("click",()=>{speak("Hola. Mucho gusto. ¿Cómo estás?");});
   $("settingsToggle").addEventListener("click",openSettings);$("openSettingsFooter").addEventListener("click",openSettings);$("settingsClose").addEventListener("click",closeSettings);
   $("settingsBackdrop").addEventListener("click",e=>{if(e.target===$("settingsBackdrop"))closeSettings();});
   document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSettings();});
