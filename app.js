@@ -22,6 +22,7 @@
   let ttsReady=false, ttsPreparing=false, activeSpeechSource=null;
   let target = "", targetTranslation = "", guidedIndex = 0, attempts = 0, completed = 0, totalAttempts = 0, correctAttempts = 0;
   let lastFinal = "", lastFinalAt = 0, restartTimer = null, speakToken = 0, audioContext = null;
+  let pendingFinalText = "", phraseEndTimer = null;
   const completedSet = new Set();
 
   function save() {
@@ -218,6 +219,18 @@
       }
     }
   }
+  function flushRecognizedPhrase() {
+    clearTimeout(phraseEndTimer);
+    phraseEndTimer=null;
+    const finished=(pendingFinalText||"").trim();
+    pendingFinalText="";
+    if(!finished||!running||!micEnabled)return;
+    $("transcriptLive").textContent="SENTENCE COMPLETE";
+    $("transcriptLive").classList.remove("active");
+    handlePhrase(finished);
+    // If this branch did not start speech, resume listening after processing.
+    if(running&&!speaking) restartTimer=setTimeout(()=>startRecognition(),250);
+  }
   function startRecognition() {
     if(!running || !micEnabled || speaking || !Recognition)return;
     clearTimeout(restartTimer);
@@ -234,16 +247,24 @@
             else interimText+=best.transcript;
           }
         }
+        // Wait for a clear pause after the complete utterance before reacting.
+        // Final recognition chunks are accumulated instead of being spoken immediately.
         if(interimText.trim()) {
           $("liveTranscript").textContent=interimText.trim();
           $("transcriptLive").textContent="LISTENING…";
           $("transcriptLive").classList.add("active");
+          if(pendingFinalText) {
+            clearTimeout(phraseEndTimer);
+            phraseEndTimer=setTimeout(flushRecognizedPhrase,1400);
+          }
         }
         if(finalText.trim()) {
-          $("liveTranscript").textContent=finalText.trim();
-          $("transcriptLive").textContent="CAPTURED";
-          $("transcriptLive").classList.remove("active");
-          handlePhrase(finalText.trim());
+          pendingFinalText=(pendingFinalText+" "+finalText.trim()).trim();
+          $("liveTranscript").textContent=pendingFinalText;
+          $("transcriptLive").textContent="WAITING FOR SENTENCE TO FINISH…";
+          $("transcriptLive").classList.add("active");
+          clearTimeout(phraseEndTimer);
+          phraseEndTimer=setTimeout(flushRecognizedPhrase,1400);
         }
       };
       recognition.onerror=(event)=>{
@@ -253,13 +274,15 @@
         else if(event.error==="network") {feedback("Speech recognition needs an internet connection in this browser.","bad");}
       };
       recognition.onend=()=>{
-        if(running&&micEnabled&&!speaking){restartTimer=setTimeout(()=>{try{recognition.start();}catch{}},350);}
+        if(running&&micEnabled&&!speaking&&!pendingFinalText){
+          restartTimer=setTimeout(()=>{try{recognition.start();}catch{}},350);
+        }
       };
     }
     try { recognition.lang=settings.language; recognition.start(); status(phase==="answer"?"Your turn — speak now":"Listening for Spanish…",true);activity("listening"); }
     catch { /* Already starting or active; onend will restart if needed. */ }
   }
-  function stopRecognition() { clearTimeout(restartTimer); if(recognition){try{recognition.stop();}catch{}}activity("idle"); }
+  function stopRecognition() { clearTimeout(restartTimer); clearTimeout(phraseEndTimer); phraseEndTimer=null; pendingFinalText=""; if(recognition){try{recognition.stop();}catch{}}activity("idle"); }
   function startGuidedPhrase() {
     const item=guidedPhrases[guidedIndex]; if(!item)return;
     target=item[0];targetTranslation=item[1];phase="answer";attempts=0;
@@ -361,8 +384,25 @@
     setPhrase(settings.mode==="guided"?"Hola, ¿cómo estás?":settings.mode==="repeatBack"?"Te escucho…":"Esperando una frase…",settings.mode==="guided"?"Hello, how are you?":settings.mode==="repeatBack"?"Speak Spanish and I’ll repeat it back to you.":"Play Spanish audio or say a phrase near your microphone.",settings.mode==="guided"?"REPEAT THIS PHRASE":settings.mode==="repeatBack"?"LIVE REPEAT BACK":"LISTEN FOR SPANISH");
     feedback("Mode changed. Press start practice when you’re ready.");saveSettings();refreshButtons();
   }));
-  document.querySelectorAll(".voice-choice").forEach(b=>b.addEventListener("click",()=>{settings.voice=b.dataset.voice;saveSettings();}));
-  $("voiceSelect").addEventListener("change",e=>{settings.voice=e.target.value;saveSettings();});
+  document.querySelectorAll(".voice-choice").forEach(b=>b.addEventListener("click",()=>{
+    const changed=settings.voice!==b.dataset.voice;
+    settings.voice=b.dataset.voice;saveSettings();
+    if(changed&&ttsReady){
+      ttsReady=false;try{localStorage.removeItem("gkSpanishTtsReady");}catch{}
+      $("ttsDownloadButton").textContent="Download Spanish Voice";
+      $("ttsSetupStatus").textContent="Download the selected "+settings.voice+" Spanish voice for this device.";
+      openTtsSetup();
+    }
+  }));
+  $("voiceSelect").addEventListener("change",e=>{
+    const changed=settings.voice!==e.target.value;settings.voice=e.target.value;saveSettings();
+    if(changed&&ttsReady){
+      ttsReady=false;try{localStorage.removeItem("gkSpanishTtsReady");}catch{}
+      $("ttsDownloadButton").textContent="Download Spanish Voice";
+      $("ttsSetupStatus").textContent="Download the selected "+settings.voice+" Spanish voice for this device.";
+      openTtsSetup();
+    }
+  });
   $("languageSelect").addEventListener("change",e=>{settings.language=e.target.value;saveSettings();if(recognition)recognition.lang=settings.language;});
   $("speedRange").addEventListener("input",e=>{settings.speed=Number(e.target.value);saveSettings();});
   $("volumeRange").addEventListener("input",e=>{settings.volume=Number(e.target.value);saveSettings();});
