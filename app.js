@@ -94,33 +94,91 @@
   }
   function speak(text,callback) {
     if(!text) return;
-    if(!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
-      feedback("This browser does not provide voice playback. Try Chrome or Edge and check your device audio settings.","bad");
+    if(!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+      speaking=false;
+      feedback("This browser cannot play spoken audio. Open the site in the latest Chrome or Edge.","bad");
       status("Voice playback unavailable");
       return;
     }
-    speaking=true; activity("speaking"); status("Preparing Spanish voice…",true);
+    if(Number(settings.volume) <= 0) {
+      speaking=false;
+      feedback("Coach volume is set to 0%. Open settings and raise Coach volume.","bad");
+      status("Coach volume is muted");
+      return;
+    }
+
+    speaking=true;
+    activity("speaking");
+    status("Starting Spanish audio…",true);
     if(recognition) { try { recognition.stop(); } catch {} }
+
     const token=++speakToken;
+    const synth=window.speechSynthesis;
+    let started=false, finished=false;
+    const utterance=new SpeechSynthesisUtterance(String(text));
+    utterance.lang=settings.language || "es-MX";
+    utterance.rate=Math.max(.5,Math.min(2,Number(settings.speed)||1));
+    utterance.volume=Math.max(0,Math.min(1,Number(settings.volume)));
+    const voice=chooseVoice();
+    if(voice) utterance.voice=voice;
+
+    const finish=(error)=>{
+      if(token!==speakToken || finished)return;
+      finished=true;
+      speaking=false;
+      activity("idle");
+      if(error && error!=="canceled" && error!=="interrupted") {
+        feedback("Your browser reported an audio error: "+error+". Press Preview to test the speaker.","bad");
+        status("Voice playback failed");
+      } else if(!started && error) {
+        feedback("The browser stopped the voice before it started. Press Preview Voice once, then start Repeat Back again.","bad");
+        status("Voice did not start");
+      } else if(!started && !error) {
+        feedback("No audio-start signal came from the browser. Check your output device and press Preview Voice.","bad");
+        status("No audio detected");
+      }
+      setTimeout(()=>{
+        if(token!==speakToken)return;
+        if(callback)callback();
+        if(running && micEnabled)startRecognition();
+      },350);
+    };
+
+    utterance.onstart=()=>{
+      if(token!==speakToken)return;
+      started=true;
+      status("Coach is speaking…",true);
+      activity("speaking");
+      feedback("Playing Spanish audio…");
+    };
+    utterance.onend=()=>finish("");
+    utterance.onerror=(event)=>finish(event.error||"unknown");
+
+    // Chrome can drop an utterance when cancel() and speak() happen in the
+    // same task. Only cancel when something is actually queued, then start
+    // the new utterance on the next task.
     try {
-      speechSynthesis.cancel();
-      speechSynthesis.resume();
-      const utterance=new SpeechSynthesisUtterance(text);
-      utterance.lang=settings.language; utterance.rate=Number(settings.speed); utterance.volume=Number(settings.volume);
-      const voice=chooseVoice(); if(voice) utterance.voice=voice;
-      let started=false;
-      utterance.onstart=()=>{if(token!==speakToken)return;started=true;status("Coach is speaking…",true);activity("speaking");};
-      const finish=(error)=>{ if(token!==speakToken)return; speaking=false; activity("idle");
-        if(error && error!=="canceled" && error!=="interrupted") {feedback("Voice playback failed ("+error+"). Try the Preview button and check your device volume.","bad");status("Could not play voice");}
-        else if(!started && error) {feedback("The browser stopped voice playback. Press Preview Voice to test audio, then try again.","bad");status("Voice playback stopped");}
-        setTimeout(()=>{ if(callback)callback(); if(running && micEnabled) startRecognition(); },450);
+      const launch=()=>{
+        if(token!==speakToken)return;
+        try {
+          synth.resume();
+          synth.speak(utterance);
+          window.setTimeout(()=>{
+            if(token!==speakToken || finished || started)return;
+            if(!synth.speaking && !synth.pending)finish("audio did not start");
+          },4000);
+        } catch(error) {
+          finish(error && error.name ? error.name : "playback exception");
+        }
       };
-      utterance.onend=()=>finish("");
-      utterance.onerror=(event)=>finish(event.error||"unknown error");
-      speechSynthesis.speak(utterance);
-      setTimeout(()=>{if(token===speakToken && speaking && !started && speechSynthesis.pending===false && speechSynthesis.speaking===false){finish("no audio started");}},2500);
+      if(synth.speaking || synth.pending) {
+        synth.cancel();
+        window.setTimeout(launch,180);
+      } else {
+        window.setTimeout(launch,80);
+      }
     } catch(error) {
-      speaking=false;activity("idle");feedback("Could not start voice playback. Check your browser and device audio settings.","bad");status("Voice playback error");
+      finish(error && error.name ? error.name : "playback exception");
     }
   }
   function playSignal(correct) {
