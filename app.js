@@ -37,8 +37,6 @@
     $("completedCount").textContent = completed;
     $("attemptCount").textContent = totalAttempts;
     $("accuracyCount").textContent = totalAttempts ? Math.round(correctAttempts / totalAttempts * 100) + "%" : "—";
-    $("progressText").textContent = settings.mode === "guided" ? Math.min(guidedIndex,12) + " / 12" : completed + " phrases";
-    $("progressBar").style.width = settings.mode === "guided" ? Math.min(100,guidedIndex/12*100) + "%" : Math.min(100,completed/12*100) + "%";
   }
   function status(text, active=false) {
     $("statusLine").innerHTML = '<span class="status-dot"></span> ' + text;
@@ -251,14 +249,15 @@
       $("manualFallback").hidden=false;return;
     }
     if(!window.isSecureContext) {feedback("Microphone access requires HTTPS. Open this site through its GitHub Pages address.","bad");return;}
-    running=true;micEnabled=true;phase=settings.mode==="guided"?"next":"source";lastFinal="";lastFinalAt=0;\n    $("transcriptLive").textContent="LISTENING…";$("transcriptLive").classList.add("active");
+    running=true;micEnabled=true;phase=settings.mode==="guided"?"next":"source";lastFinal="";lastFinalAt=0;
+    $("transcriptLive").textContent="LISTENING…";$("transcriptLive").classList.add("active");
     if(settings.mode==="guided")startGuidedPhrase();
     else if(settings.mode==="repeatBack") {target="";setPhrase("Te escucho…","Speak Spanish naturally. Your coach will repeat each phrase.","LIVE REPEAT BACK");feedback("Repeat Back is on. I’ll listen and echo every Spanish phrase or question.");startRecognition();}
     else {target="";setPhrase("Esperando una frase…","Play Spanish audio or say a phrase near your microphone.","LISTEN FOR SPANISH");feedback("Listening for a new Spanish phrase. I’ll echo it, then wait for your turn.");startRecognition();}
     refreshButtons();save();
   }
   function pausePractice() {
-    running=false;stopRecognition();if(speechSynthesis)speechSynthesis.cancel();speaking=false;status("Practice paused");feedback("Paused. Resume whenever you’re ready.");refreshButtons();
+    running=false;$("transcriptLive").textContent="Paused."; $("transcriptLive").classList.remove("active");stopRecognition();if(speechSynthesis)speechSynthesis.cancel();speaking=false;status("Practice paused");feedback("Paused. Resume whenever you’re ready.");refreshButtons();
   }
   function resumePractice() {
     if(!Recognition){startPractice();return;}running=true;refreshButtons();
