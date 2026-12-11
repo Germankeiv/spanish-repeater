@@ -87,6 +87,20 @@
       <p class="settings-footnote">Voice choices depend on voices installed on your device. Your browser may not offer both voice types in Spanish.</p>
     </section>
   </div>
-  <script src="app.js"></script>
+  <div class="tts-setup-backdrop" id="ttsSetupBackdrop" role="dialog" aria-modal="true" aria-labelledby="ttsSetupTitle" hidden>
+    <section class="tts-setup-card">
+      <div class="tts-setup-mark">♫</div>
+      <span class="small-kicker">ONE-TIME VOICE SETUP</span>
+      <h2 id="ttsSetupTitle">Download your Spanish voice</h2>
+      <p>Install the free on-device speech engine for natural Spanish playback. It runs on this device, needs no API key or account, and saves the voice for future visits.</p>
+      <div class="tts-download-track"><div id="ttsProgressBar"></div></div>
+      <div class="tts-progress-label" id="ttsProgressLabel">Ready to download</div>
+      <p class="tts-setup-status" id="ttsSetupStatus">The first download requires an internet connection. You can use the voice offline after it is saved.</p>
+      <button class="primary-button tts-download-button" id="ttsDownloadButton">Download Spanish Voice</button>
+      <small class="tts-setup-footnote">Voice files are downloaded from their publishers. Speech is generated locally and your phrases are not uploaded.</small>
+    </section>
+  </div>
+  <script src="./tts-engine.bundle.js" defer></script>
+  <script src="app.js" defer></script>
 </body>
 </html>
