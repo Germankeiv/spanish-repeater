@@ -104,13 +104,16 @@
     if(recognition){try{recognition.stop();}catch{}}
     const token=++speakToken;
     if(activeSpeechSource){try{activeSpeechSource.stop();}catch{}activeSpeechSource=null;}
+    const AudioCtx=window.AudioContext||window.webkitAudioContext;
+    if(!AudioCtx){speaking=false;feedback("This browser does not support audio playback.","bad");return;}
+    audioContext=audioContext||new AudioCtx();
+    // Unlock the audio output directly inside the user's click, before model generation awaits.
+    const audioUnlock=audioContext.state==="suspended"?audioContext.resume():Promise.resolve();
     (async()=>{
       try {
         const speech=await window.SpanishTTS.synthesize(String(text),{speed:settings.speed});
         if(token!==speakToken)return;
-        const AudioCtx=window.AudioContext||window.webkitAudioContext;
-        if(!AudioCtx)throw new Error("This browser does not support audio playback.");
-        audioContext=audioContext||new AudioCtx();
+        await audioUnlock;
         if(audioContext.state==="suspended")await audioContext.resume();
         const buffer=audioContext.createBuffer(1,speech.samples.length,speech.sampleRate);
         buffer.copyToChannel(speech.samples,0);
