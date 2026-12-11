@@ -1,0 +1,14 @@
+{
+  "name": "spanish-repeater-tts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild tts-engine.js --bundle --platform=browser --format=iife --global-name=SpanishTTSBundle --outfile=tts-engine.bundle.js"
+  },
+  "dependencies": {
+    "loudness-tts": "https://github.com/Loudness-ai/loudness-tts/releases/download/v0.1.1/loudness-tts-0.1.1.tgz"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
