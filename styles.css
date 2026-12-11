@@ -12,3 +12,18 @@ footer{display:flex;justify-content:space-between;align-items:center;margin-top:
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 
 .manual-fallback{margin-top:14px;padding:12px;background:#f7f4ec;border-radius:10px}.manual-fallback[hidden]{display:none}.manual-fallback label{display:block;font-size:9px;color:#817b6d;margin-bottom:8px}.manual-fallback div{display:flex;gap:7px}.manual-fallback input{min-width:0;flex:1;border:1px solid #e4ddcf;border-radius:7px;padding:10px;font:11px "DM Sans";background:#fffefa}.manual-fallback button{border:0;border-radius:7px;padding:0 12px;background:#a78348;color:white;font:600 10px "DM Sans";cursor:pointer}
+
+.tts-setup-backdrop{position:fixed;inset:0;z-index:10;background:#242219b8;backdrop-filter:blur(7px);display:grid;place-items:center;padding:20px}
+.tts-setup-backdrop[hidden]{display:none}
+.tts-setup-card{width:min(470px,100%);padding:34px 32px 28px;text-align:center;background:#fffefa;border:1px solid #e6ddcb;border-radius:22px;box-shadow:0 28px 90px #15130e50}
+.tts-setup-mark{width:58px;height:58px;border-radius:18px;margin:0 auto 19px;display:grid;place-items:center;background:linear-gradient(145deg,#d6bf8d,#a98242);color:white;font-size:27px;box-shadow:0 8px 24px #a17c4030}
+.tts-setup-card h2{font:600 29px/1.15 "Playfair Display",serif;margin:9px 0 11px}
+.tts-setup-card>p{font-size:11px;line-height:1.75;color:#858071;margin:0 auto 18px;max-width:370px}
+.tts-download-track{height:8px;border-radius:20px;background:#eee9df;overflow:hidden;margin:23px 0 9px}
+.tts-download-track div{height:100%;width:0;background:linear-gradient(90deg,#b99453,#6d8b70);border-radius:20px;transition:width .2s}
+.tts-progress-label{font-size:9px;color:#8c7954;letter-spacing:.3px;min-height:14px}
+.tts-setup-status{min-height:34px}
+.tts-download-button{width:100%;margin:5px 0 14px}
+.tts-download-button:disabled{opacity:.65;cursor:wait}
+.tts-setup-footnote{display:block;color:#a19a8b;font-size:8px;line-height:1.6}
+@media(max-width:520px){.tts-setup-card{padding:28px 20px 22px}.tts-setup-card h2{font-size:25px}}
