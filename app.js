@@ -153,7 +153,8 @@
     const now=Date.now();
     if(normalize(clean)===normalize(lastFinal) && now-lastFinalAt<1200)return;
     lastFinal=clean; lastFinalAt=now;
-    $("heardText").textContent=clean;\n    $("liveTranscript").textContent=clean;
+    $("heardText").textContent=clean;
+    $("liveTranscript").textContent=clean;
     if(settings.mode==="repeatBack") {
       target=clean;
       setPhrase(clean,"Repeated exactly as heard — no translation or answer.","I HEARD YOU SAY");
