@@ -135,7 +135,7 @@
   function handlePhrase(text) {
     const clean=(text||"").trim(); if(!clean)return;
     const now=Date.now();
-    if(normalize(clean)===normalize(lastFinal) && now-lastFinalAt<4500)return;
+    if(normalize(clean)===normalize(lastFinal) && now-lastFinalAt<1200)return;
     lastFinal=clean; lastFinalAt=now;
     $("heardText").textContent=clean;
     if(phase==="source" && settings.mode==="echo") {
