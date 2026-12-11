@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f7f5ef">
+  <meta name="description" content="A Spanish listening and speaking companion that listens, repeats, and helps you practice.">
+  <title>Spanish Repeater | GermanKeiv</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Spanish Repeater home"><span class="brand-mark">G</span><span><b>GERMANKEIV</b><small>LANGUAGE STUDIO</small></span></a>
+    <div class="top-actions"><span class="connection"><i></i> Browser-powered practice</span><button class="icon-button" id="settingsToggle" aria-label="Open settings">⚙</button></div>
+  </header>
+  <main class="shell">
+    <section class="intro">
+      <div class="eyebrow"><span></span> YOUR PERSONAL SPANISH COACH</div>
+      <h1>Listen closely.<br><em>Speak confidently.</em></h1>
+      <p class="intro-copy">A calm, hands-free Spanish practice space. Hear a phrase, repeat it aloud, and let your coach take care of the rest.</p>
+    </section>
+
+    <section class="workspace">
+      <aside class="side-panel">
+        <div class="panel-heading"><span>YOUR SESSION</span><span class="live-pill" id="sessionPill">READY</span></div>
+        <div class="mode-switch" role="group" aria-label="Practice mode">
+          <button class="mode-button active" data-mode="echo">Echo mode</button>
+          <button class="mode-button" data-mode="guided">Guided</button>
+        </div>
+        <p class="mode-description" id="modeDescription">Play or speak a Spanish phrase. I’ll repeat it, then listen for your turn.</p>
+        <div class="stats">
+          <div class="stat"><strong id="completedCount">0</strong><span>COMPLETED</span></div>
+          <div class="stat"><strong id="attemptCount">0</strong><span>ATTEMPTS</span></div>
+          <div class="stat"><strong id="accuracyCount">—</strong><span>ACCURACY</span></div>
+        </div>
+        <div class="progress-block"><div class="progress-label"><span>SESSION PROGRESS</span><b id="progressText">0 / 12</b></div><div class="progress-track"><span id="progressBar"></span></div></div>
+        <div class="session-note"><span class="note-icon">✦</span><span>Your progress is saved on this device. No account needed.</span></div>
+      </aside>
+
+      <section class="practice-card" aria-label="Spanish speaking practice">
+        <div class="practice-top"><span class="exercise-label" id="exerciseLabel">LISTENING EXERCISE</span><span class="language-tag">ES <span>•</span> LATAM</span></div>
+        <div class="phrase-area">
+          <div class="listening-orb" id="listeningOrb"><div class="orb-core"><span id="micGlyph">♫</span></div><div class="orb-ring ring-a"></div><div class="orb-ring ring-b"></div></div>
+          <div class="status-line" id="statusLine"><span class="status-dot"></span> Ready when you are</div>
+          <div class="phrase-label" id="phraseLabel">YOUR PHRASE WILL APPEAR HERE</div>
+          <h2 id="phraseText">Hola, ¿cómo estás?</h2>
+          <p class="translation" id="translationText">Hello, how are you?</p>
+          <div class="waveform" id="waveform" aria-label="Audio activity"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="feedback" id="feedback" aria-live="polite"><span class="feedback-icon">✦</span><span id="feedbackText">Press start practice to begin.</span></div>
+        <div class="primary-actions">
+          <button class="primary-button" id="startButton"><span>▶</span> Start Practice</button>
+          <button class="secondary-button" id="pauseButton" disabled>Ⅱ Pause</button>
+        </div>
+        <div class="utility-actions">
+          <button id="repeatButton" disabled>↻ Repeat phrase</button>
+          <button id="micButton" aria-pressed="true">🎙 Mic on</button>
+          <button id="restartButton">Restart</button>
+        </div>
+        <div class="heard-line" id="heardLine">RECOGNIZED SPEECH <span id="heardText">Waiting for audio…</span></div>
+      </section>
+    </section>
+
+    <section class="bottom-row">
+      <div class="voice-card"><div><span class="small-kicker">YOUR COACH'S VOICE</span><h3 id="voiceTitle">Spanish · Female</h3><p id="voiceDescription">Latin American Spanish, when available</p></div><div class="voice-controls"><button class="voice-choice active" data-voice="female">Female</button><button class="voice-choice" data-voice="male">Male</button><button class="preview-button" id="previewVoice">▶ Preview</button></div></div>
+      <div class="tip-card"><span class="tip-star">✧</span><div><b>A little tip</b><p>Speak naturally and at your own pace. The coach ignores punctuation and small recognition differences.</p></div></div>
+    </section>
+    <footer><span>GERMANKEIV LANGUAGE STUDIO</span><span>Made for practice · No paid API required</span><button id="openSettingsFooter">PREFERENCES</button></footer>
+  </main>
+
+  <div class="settings-backdrop" id="settingsBackdrop" hidden>
+    <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="settings-header"><div><span class="small-kicker">PERSONALIZE YOUR SESSION</span><h2 id="settingsTitle">Practice settings</h2></div><button class="icon-button" id="settingsClose" aria-label="Close settings">×</button></div>
+      <label class="setting-row"><span><b>Recognition language</b><small>Choose the Spanish accent model</small></span><select id="languageSelect"><option value="es-MX">Latin American · Mexico</option><option value="es-ES">Spain · Spanish</option><option value="es-US">Spanish · United States</option></select></label>
+      <label class="setting-row"><span><b>Voice</b><small>Best matching voice installed in your browser</small></span><select id="voiceSelect"><option value="female">Female voice</option><option value="male">Male voice</option></select></label>
+      <label class="setting-row"><span><b>Speaking speed</b><small id="speedValue">Normal · 1.0×</small></span><input id="speedRange" type="range" min="0.75" max="1.15" step="0.05" value="1"></label>
+      <label class="setting-row"><span><b>Coach volume</b><small id="volumeValue">80%</small></span><input id="volumeRange" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+      <label class="setting-row"><span><b>Automatic phrase repetition</b><small>Repeat the target after an incorrect attempt</small></span><input id="autoRepeat" type="checkbox" checked></label>
+      <p class="settings-footnote">Voice choices depend on voices installed on your device. Your browser may not offer both voice types in Spanish.</p>
+    </section>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
