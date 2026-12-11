@@ -81,8 +81,8 @@
     $("volumeValue").textContent=Math.round(settings.volume*100)+"%";
     document.querySelectorAll(".voice-choice").forEach(b=>b.classList.toggle("active",b.dataset.voice===settings.voice));
     document.querySelectorAll(".mode-button").forEach(b=>b.classList.toggle("active",b.dataset.mode===settings.mode));
-    $("modeDescription").textContent=settings.mode==="echo" ? "Play or speak a Spanish phrase. I’ll repeat it, then listen for your turn." : "I’ll say a practice phrase. Repeat it aloud to move to the next one.";
-    $("exerciseLabel").textContent=settings.mode==="echo"?"LISTEN & REPEAT":"GUIDED SPEAKING EXERCISE";
+    $("modeDescription").textContent=settings.mode==="echo" ? "Play or speak a Spanish phrase. I’ll repeat it, then listen for your turn." : settings.mode==="guided" ? "I’ll say a practice phrase. Repeat it aloud to move to the next one." : "Speak naturally in Spanish. I’ll repeat every phrase or question I hear in your coach’s voice.";
+    $("exerciseLabel").textContent=settings.mode==="echo"?"LISTEN & REPEAT":settings.mode==="guided"?"GUIDED SPEAKING EXERCISE":"LIVE SPANISH ECHO";
     updateStats();
   }
   function availableVoices() { return window.speechSynthesis ? speechSynthesis.getVoices().filter(v=>/^es(-|_)/i.test(v.lang)) : []; }
@@ -138,6 +138,13 @@
     if(normalize(clean)===normalize(lastFinal) && now-lastFinalAt<1200)return;
     lastFinal=clean; lastFinalAt=now;
     $("heardText").textContent=clean;
+    if(settings.mode==="repeatBack") {
+      target=clean;
+      setPhrase(clean,"Repeated exactly as heard — no translation or answer.","I HEARD YOU SAY");
+      feedback("Repeating your Spanish in your coach’s voice…");
+      speak(clean,()=>{if(running){status("Listening for the next Spanish phrase…",true);feedback("Keep speaking. I’ll echo the next phrase automatically.");}});
+      return;
+    }
     if(phase==="source" && settings.mode==="echo") {
       target=clean; targetTranslation=""; attempts=0; phase="answer";
       setPhrase(target,"Repeat the phrase after your coach.","LISTENED PHRASE");
@@ -217,6 +224,7 @@
     if(!window.isSecureContext) {feedback("Microphone access requires HTTPS. Open this site through its GitHub Pages address.","bad");return;}
     running=true;micEnabled=true;phase=settings.mode==="guided"?"next":"source";lastFinal="";lastFinalAt=0;
     if(settings.mode==="guided")startGuidedPhrase();
+    else if(settings.mode==="repeatBack") {target="";setPhrase("Te escucho…","Speak Spanish naturally. Your coach will repeat each phrase.","LIVE REPEAT BACK");feedback("Repeat Back is on. I’ll listen and echo every Spanish phrase or question.");startRecognition();}
     else {target="";setPhrase("Esperando una frase…","Play Spanish audio or say a phrase near your microphone.","LISTEN FOR SPANISH");feedback("Listening for a new Spanish phrase. I’ll echo it, then wait for your turn.");startRecognition();}
     refreshButtons();save();
   }
@@ -247,7 +255,7 @@
   });
   document.querySelectorAll(".mode-button").forEach(b=>b.addEventListener("click",()=>{
     if(running)pausePractice();settings.mode=b.dataset.mode;guidedIndex=0;target="";phase="source";
-    setPhrase(settings.mode==="guided"?"Hola, ¿cómo estás?":"Esperando una frase…",settings.mode==="guided"?"Hello, how are you?":"Play Spanish audio or say a phrase near your microphone.",settings.mode==="guided"?"REPEAT THIS PHRASE":"LISTEN FOR SPANISH");
+    setPhrase(settings.mode==="guided"?"Hola, ¿cómo estás?":settings.mode==="repeatBack"?"Te escucho…":"Esperando una frase…",settings.mode==="guided"?"Hello, how are you?":settings.mode==="repeatBack"?"Speak Spanish and I’ll repeat it back to you.":"Play Spanish audio or say a phrase near your microphone.",settings.mode==="guided"?"REPEAT THIS PHRASE":settings.mode==="repeatBack"?"LIVE REPEAT BACK":"LISTEN FOR SPANISH");
     feedback("Mode changed. Press start practice when you’re ready.");saveSettings();refreshButtons();
   }));
   document.querySelectorAll(".voice-choice").forEach(b=>b.addEventListener("click",()=>{settings.voice=b.dataset.voice;saveSettings();}));
