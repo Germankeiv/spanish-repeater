@@ -22,7 +22,7 @@
   let ttsReady=false, ttsPreparing=false, activeSpeechSource=null;
   let target = "", targetTranslation = "", guidedIndex = 0, attempts = 0, completed = 0, totalAttempts = 0, correctAttempts = 0;
   let lastFinal = "", lastFinalAt = 0, restartTimer = null, speakToken = 0, audioContext = null;
-  let pendingFinalText = "", phraseEndTimer = null;
+  let pendingFinalText = "", phraseEndTimer = null, ignoreRecognitionResults = false;
   const completedSet = new Set();
 
   function save() {
@@ -65,6 +65,7 @@
     $("pauseButton").disabled = !running;
     $("pauseButton").textContent = running ? "Ⅱ Pause" : "Ⅱ Paused";
     $("repeatButton").disabled = !target;
+    $("clearPendingButton").disabled = !pendingFinalText;
     $("micButton").textContent = micEnabled ? "🎙 Mic on" : "🎙 Mic off";
     $("micButton").setAttribute("aria-pressed",String(micEnabled));
     $("sessionPill").textContent = running ? "LIVE" : "READY";
@@ -279,7 +280,7 @@
         }
       };
     }
-    try { recognition.lang=settings.language; recognition.start(); status(phase==="answer"?"Your turn — speak now":"Listening for Spanish…",true);activity("listening"); }
+    try { ignoreRecognitionResults=false; recognition.lang=settings.language; recognition.start(); status(phase==="answer"?"Your turn — speak now":"Listening for Spanish…",true);activity("listening"); }
     catch { /* Already starting or active; onend will restart if needed. */ }
   }
   function stopRecognition() { clearTimeout(restartTimer); clearTimeout(phraseEndTimer); phraseEndTimer=null; pendingFinalText=""; if(recognition){try{recognition.stop();}catch{}}activity("idle"); }
@@ -372,6 +373,20 @@
   $("startButton").addEventListener("click",()=>running?null:startPractice());
   $("pauseButton").addEventListener("click",()=>running?pausePractice():resumePractice());
   $("repeatButton").addEventListener("click",repeatTarget);
+  $("clearPendingButton").addEventListener("click",()=>{
+    clearTimeout(phraseEndTimer);
+    phraseEndTimer=null;
+    pendingFinalText="";
+    $("liveTranscript").textContent="Queued phrase cleared. Keep speaking when you’re ready.";
+    $("transcriptLive").textContent="CLEARED";
+    $("transcriptLive").classList.remove("active");
+    feedback("The queued phrase was discarded. Listening will continue.");
+    if(recognition&&running&&micEnabled){
+      ignoreRecognitionResults=true;
+      try{recognition.stop();}catch{}
+    }
+    refreshButtons();
+  });
   $("restartButton").addEventListener("click",restartExercise);
   $("micButton").addEventListener("click",()=>{
     micEnabled=!micEnabled;
