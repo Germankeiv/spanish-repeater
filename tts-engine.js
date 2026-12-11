@@ -4,16 +4,15 @@ let engine = null;
 let selectedVoice = null;
 
 export async function prepare({ language = "es-MX", gender = "female", onProgress } = {}) {
-  // loudness-tts expects the full sex label ("male" or "female"), not M/F.
-  // Never silently fall back to the opposite gender.
-  const sex = gender === "male" ? "male" : "female";
+  // The Spanish catalogue does not identify reader gender for its Spanish voices.
+  // Keep the current best available Spanish voice instead of failing on a gender filter.
   const languageChoices = [language, "es", language === "es-ES" ? "es-MX" : "es-ES"];
   selectedVoice = null;
   for (const locale of [...new Set(languageChoices)]) {
-    const matches = voices({ language: locale, sex, browser: true });
+    const matches = voices({ language: locale, browser: true });
     if (matches.length) { selectedVoice = matches[0]; break; }
   }
-  if (!selectedVoice) throw new Error("No " + sex + " Spanish voice is available in the voice catalogue. Try the other Spanish region or voice.");
+  if (!selectedVoice) throw new Error("No Spanish voice is available in the voice catalogue. Try the other Spanish region.");
 
   engine = new TTS({
     language: selectedVoice.locale,
