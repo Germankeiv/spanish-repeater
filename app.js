@@ -93,111 +93,90 @@
     return pool.find(v=>clues.test(v.name)) || pool.find(v=>/natural|enhanced|premium/i.test(v.name)) || pool[0];
   }
   function speak(text,callback) {
-    if(!text) return;
+    if(!text)return;
     if(!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
-      speaking=false;
-      feedback("This browser cannot play spoken audio. Try an updated browser with speech voices installed.","bad");
-      status("Voice playback unavailable");
-      return;
+      speaking=false;feedback("This browser cannot play spoken audio. Try an updated browser with speech voices installed.","bad");status("Voice playback unavailable");return;
     }
-    if(Number(settings.volume) <= 0) {
-      speaking=false;
-      feedback("Coach volume is set to 0%. Open settings and raise Coach volume.","bad");
-      status("Coach volume is muted");
-      return;
+    if(Number(settings.volume)<=0) {
+      speaking=false;feedback("Coach volume is set to 0%. Open settings and raise Coach volume.","bad");status("Coach volume is muted");return;
     }
 
-    speaking=true;
-    activity("speaking");
-    status("Starting Spanish audio…",true);
-    if(recognition) { try { recognition.stop(); } catch {} }
-
-    const token=++speakToken;
-    const synth=window.speechSynthesis;
-    const selectedVoice=chooseVoice();
-    let attemptIndex=0, finished=false, started=false;
-    const attempts=[
-      {lang:settings.language || "es-MX", voice:null},
-      {lang:settings.language || "es-MX", voice:selectedVoice},
-      {lang:"es", voice:null}
-    ].filter((item,index,array)=>index===0 || !item.voice || item.voice!==array[index-1].voice || item.lang!==array[index-1].lang);
-
+    speaking=true;activity("speaking");status("Starting Spanish audio…",true);
+    if(recognition){try{recognition.stop();}catch{}}
+    const token=++speakToken, synth=window.speechSynthesis;
+    const allVoices=synth.getVoices();
+    const spanish=allVoices.filter(v=>/^es([_-]|$)/i.test(v.lang));
+    const preferredLang=(settings.language||"es-MX").toLowerCase();
+    const exact=spanish.filter(v=>v.lang.toLowerCase()===preferredLang);
+    const pool=exact.length?exact:spanish;
+    const genderClues=settings.voice==="female"
+      ?/female|woman|lucia|monica|paulina|helena|sabina|marisol|sofia|zira/i
+      :/male|man|jorge|diego|carlos|juan|pablo|raul|miguel|enrique/i;
+    const ranked=[...pool].sort((a,b)=>{
+      const score=v=>(v.localService?4:0)+(genderClues.test(v.name)?2:0)+(/natural|enhanced|premium/i.test(v.name)?1:0);
+      return score(b)-score(a);
+    });
+    const candidates=[];
+    for(const voice of ranked){if(!candidates.includes(voice))candidates.push(voice);if(candidates.length>=6)break;}
+    // Also test the browser's default voice and generic Spanish locale as fallbacks.
+    candidates.push(null);
+    const configs=candidates.map(voice=>({lang:voice?.lang||preferredLang,voice}));
+    configs.push({lang:"es",voice:null});
+    let index=0,finished=false,attemptTimer=null;
+    const clearAttemptTimer=()=>{if(attemptTimer){clearTimeout(attemptTimer);attemptTimer=null;}};
     const finish=(error)=>{
-      if(token!==speakToken || finished)return;
-      finished=true;
-      speaking=false;
-      activity("idle");
-      if(error) {
-        const voices=synth.getVoices();
-        const spanish=voices.filter(v=>/^es([_-]|$)/i.test(v.lang));
-        feedback("Spanish audio could not start ("+error+"). Browser voices found: "+voices.length+" total, "+spanish.length+" Spanish. Try Edge's built-in Read Aloud or install a Spanish voice in Windows if this stays at zero.","bad");
+      if(token!==speakToken||finished)return;
+      finished=true;clearAttemptTimer();speaking=false;activity("idle");
+      if(error){
+        const currentVoices=synth.getVoices();
+        const spanishVoices=currentVoices.filter(v=>/^es([_-]|$)/i.test(v.lang));
+        feedback("Spanish audio could not start ("+error+"). Found "+currentVoices.length+" browser voices, including "+spanishVoices.length+" Spanish. The browser lists voices, but its speech engine is failing to play them. Try Edge Read Aloud or test this page in Chrome.","bad");
         status("Spanish voice engine unavailable");
       }
-      setTimeout(()=>{
-        if(token!==speakToken)return;
-        if(callback)callback();
-        if(running && micEnabled)startRecognition();
-      },350);
+      setTimeout(()=>{if(token!==speakToken)return;if(callback)callback();if(running&&micEnabled)startRecognition();},350);
     };
-
-    const launchAttempt=()=>{
-      if(token!==speakToken || finished)return;
-      if(attemptIndex>=attempts.length) { finish("synthesis failed on all available voice options"); return; }
-      const config=attempts[attemptIndex++];
-      started=false;
+    const launch=()=>{
+      if(token!==speakToken||finished)return;
+      clearAttemptTimer();
+      if(index>=configs.length){finish("all available voice attempts failed");return;}
+      const config=configs[index++];
       const utterance=new SpeechSynthesisUtterance(String(text));
       utterance.lang=config.lang;
       utterance.rate=Math.max(.5,Math.min(2,Number(settings.speed)||1));
       utterance.volume=Math.max(0,Math.min(1,Number(settings.volume)));
-      if(config.voice) utterance.voice=config.voice;
-
+      if(config.voice)utterance.voice=config.voice;
+      let didStart=false,settled=false;
+      const retry=(reason)=>{
+        if(token!==speakToken||finished||settled)return;
+        settled=true;clearAttemptTimer();
+        if(index<configs.length){
+          try{synth.cancel();}catch{}
+          setTimeout(launch,220);
+        } else finish(reason||"synthesis failed");
+      };
       utterance.onstart=()=>{
-        if(token!==speakToken || finished)return;
-        started=true;
-        status("Coach is speaking…",true);
-        activity("speaking");
-        feedback("Playing Spanish audio…");
+        if(token!==speakToken||finished)return;
+        didStart=true;clearAttemptTimer();status("Coach is speaking…",true);activity("speaking");feedback("Playing Spanish audio…");
       };
       utterance.onend=()=>{
-        if(token!==speakToken || finished)return;
-        finished=true; speaking=false; activity("idle");
-        setTimeout(()=>{if(token===speakToken){if(callback)callback();if(running&&micEnabled)startRecognition();}},350);
+        if(token!==speakToken||finished||settled)return;
+        settled=true;finish(null);
       };
       utterance.onerror=(event)=>{
-        if(token!==speakToken || finished)return;
-        const reason=event.error||"unknown synthesis error";
-        // A selected Windows/browser voice can fail even when the default
-        // engine works. Retry with browser-selected voice, then generic es.
-        if(!started && attemptIndex<attempts.length) {
-          try{synth.cancel();}catch{}
-          setTimeout(launchAttempt,250);
-        } else {
-          finish(reason);
-        }
+        if(token!==speakToken||finished||settled)return;
+        retry(event.error||"synthesis error");
       };
-      try {
-        if(synth.speaking || synth.pending) synth.cancel();
+      try{
+        try{synth.cancel();}catch{}
         synth.resume();
-        setTimeout(()=>{
-          if(token!==speakToken || finished)return;
-          try{synth.speak(utterance);}catch(error){
-            if(attemptIndex<attempts.length)setTimeout(launchAttempt,250);
-            else finish(error && error.name ? error.name : "playback exception");
-          }
-        },120);
-        setTimeout(()=>{
-          if(token!==speakToken || finished || started)return;
-          if(!synth.speaking && !synth.pending) {
-            if(attemptIndex<attempts.length)launchAttempt();
-            else finish("no voice started");
-          }
-        },3500);
-      } catch(error) {
-        if(attemptIndex<attempts.length)setTimeout(launchAttempt,250);
-        else finish(error && error.name ? error.name : "playback exception");
-      }
+        synth.speak(utterance);
+        attemptTimer=setTimeout(()=>{
+          if(token!==speakToken||finished||settled||didStart)return;
+          if(!synth.speaking&&!synth.pending)retry("voice did not start");
+        },4000);
+      }catch(error){retry(error&&error.name?error.name:"playback exception");}
     };
-    launchAttempt();
+    launch();
   }
   function playSignal(correct) {
     try {
