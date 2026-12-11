@@ -120,7 +120,7 @@
     const audioUnlock=audioContext.state==="suspended"?audioContext.resume():Promise.resolve();
     (async()=>{
       try {
-        const speech=await window.SpanishTTS.synthesize(String(text),{speed:settings.speed});
+        const speech=await window.SpanishTTS.synthesize(String(text),{speed:Math.max(0.5,Math.min(2,settings.speed*0.9))});
         if(token!==speakToken)return;
         await audioUnlock;
         if(audioContext.state==="suspended")await audioContext.resume();
@@ -255,7 +255,7 @@
           $("transcriptLive").classList.add("active");
           if(pendingFinalText) {
             clearTimeout(phraseEndTimer);
-            phraseEndTimer=setTimeout(flushRecognizedPhrase,1400);
+            phraseEndTimer=setTimeout(flushRecognizedPhrase,2000);
           }
         }
         if(finalText.trim()) {
@@ -264,7 +264,7 @@
           $("transcriptLive").textContent="WAITING FOR SENTENCE TO FINISH…";
           $("transcriptLive").classList.add("active");
           clearTimeout(phraseEndTimer);
-          phraseEndTimer=setTimeout(flushRecognizedPhrase,1400);
+          phraseEndTimer=setTimeout(flushRecognizedPhrase,2000);
         }
       };
       recognition.onerror=(event)=>{
