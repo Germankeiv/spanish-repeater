@@ -38,7 +38,7 @@
           <div class="stat"><strong id="attemptCount">0</strong><span>ATTEMPTS</span></div>
           <div class="stat"><strong id="accuracyCount">—</strong><span>ACCURACY</span></div>
         </div>
-        <div class="progress-block"><div class="progress-label"><span>SESSION PROGRESS</span><b id="progressText">0 / 12</b></div><div class="progress-track"><span id="progressBar"></span></div></div>
+        
         <div class="session-note"><span class="note-icon">✦</span><span>Your progress is saved on this device. No account needed.</span></div>
       </aside>
 
@@ -62,7 +62,7 @@
           <button id="micButton" aria-pressed="true">🎙 Mic on</button>
           <button id="restartButton">Restart</button>
         </div>
-        <div class="heard-line" id="heardLine">RECOGNIZED SPEECH <span id="heardText">Waiting for audio…</span></div>
+        <div class="live-transcript" aria-live="polite"><div class="transcript-heading"><span>LIVE TRANSCRIPTION</span><span class="transcript-live" id="transcriptLive">READY</span></div><p id="liveTranscript">Your Spanish words will appear here as you speak…</p></div>\n        <div class="heard-line" id="heardLine">LAST COMPLETE PHRASE <span id="heardText">Waiting for audio…</span></div>
         <form class="manual-fallback" id="manualFallback" hidden><label for="manualInput">Speech recognition is unavailable — type a phrase to practice</label><div><input id="manualInput" type="text" placeholder="Escribe una frase en español"><button type="submit">Check phrase</button></div></form>
       </section>
     </section>
