@@ -1,0 +1,35 @@
+name: Build Spanish speech engine
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tts-engine.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/build-tts.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run build
+      - name: Publish browser bundle
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tts-engine.bundle.js
+          if git diff --cached --quiet; then
+            echo "Bundle is already current."
+          else
+            git commit -m "Build local Spanish speech engine"
+            git push
+          fi
